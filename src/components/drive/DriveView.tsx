@@ -77,21 +77,44 @@ function PreviewModal({ file, signedUrl, onClose }: PreviewModalProps) {
           style={{ minHeight: 0 }}
         >
           {isImage && (
-            <img
-              src={signedUrl}
-              alt={file.name}
-              className="max-w-full object-contain rounded-lg"
-              style={{ maxHeight: '75vh' }}
-            />
-          )}
+  <div className="text-center">
+    <img
+      src={signedUrl}
+      alt={file.name}
+      className="max-w-full object-contain rounded-lg"
+      style={{ maxHeight: '75vh' }}
+      onError={(e) => {
+        const target = e.target as HTMLImageElement;
+        target.style.display = 'none';
+        target.nextElementSibling?.removeAttribute('style');
+      }}
+    />
+    <div style={{ display: 'none' }} className="p-8">
+      <p className="text-slate-500 text-sm mb-4">Could not load preview</p>
+      <a href={signedUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary gap-2">
+        <Eye size={14} /> Open in new tab
+      </a>
+    </div>
+  </div>
+)}
           {isPdf && (
-            <iframe
-              src={signedUrl}
-              title={file.name}
-              className="w-full rounded-lg border-0"
-              style={{ height: '75vh' }}
-            />
-          )}
+  <div className="text-center p-12">
+    <p className="text-6xl mb-4">📄</p>
+    <p className="text-slate-300 font-medium mb-2">{file.name}</p>
+    <p className="text-slate-500 text-sm mb-6">
+      Click below to open the PDF in a new tab.
+    </p>
+    
+      href={signedUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="btn btn-primary gap-2"
+    >
+      <Eye size={14} />
+      Open PDF
+    </a>
+  </div>
+)}
           {isVideo && (
             <video
               controls
