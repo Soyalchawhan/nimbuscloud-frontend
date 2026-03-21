@@ -19,19 +19,28 @@ export default function LoginPage() {
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
+  e.preventDefault();
+  setError('');
+  setLoading(true);
 
-    try {
-      let res;
-      if (mode === 'register') {
-        res = await authApi.register({ email, password, name });
-      } else {
-        res = await authApi.login({ email, password });
-      }
-      setUser(res.data.user);
-      router.push('/drive');
+  try {
+    let res;
+    if (mode === 'register') {
+      res = await authApi.register({ email, password, name });
+    } else {
+      res = await authApi.login({ email, password });
+    }
+
+    // Save token to localStorage for cross-domain requests
+    if (res.data.accessToken) {
+      localStorage.setItem('access_token', res.data.accessToken);
+    }
+    if (res.data.refreshToken) {
+      localStorage.setItem('refresh_token', res.data.refreshToken);
+    }
+
+    setUser(res.data.user);
+    router.push('/drive');
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message ?? 'Something went wrong';
       setError(msg);
