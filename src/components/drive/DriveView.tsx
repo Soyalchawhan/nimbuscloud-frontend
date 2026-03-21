@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { Upload, FolderOpen, Search, X, Download, Check, Eye } from 'lucide-react';
+import { Upload, FolderOpen, Search, Check } from 'lucide-react';
 import { useDriveStore } from '@/store/driveStore';
 import {
   useFolderContents,
@@ -18,137 +18,12 @@ import {
 import { useUpload } from '@/hooks/useUpload';
 import { filesApi, linkSharesApi } from '@/lib/api';
 import { FolderCard, FileCard, ListRow } from './DriveItem';
+import { PreviewModal } from './PreviewModal';
 import { RenameModal } from '@/components/modals/RenameModal';
 import { ShareModal } from '@/components/modals/ShareModal';
-import { cn, formatFileSize } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import type { DriveFile, Folder } from '@/types';
 
-// ── Preview Modal ─────────────────────────────────────────────────────────────
-interface PreviewModalProps {
-  file: DriveFile;
-  signedUrl: string;
-  onClose: () => void;
-}
-
-function PreviewModal({ file, signedUrl, onClose }: PreviewModalProps) {
-  const isImage = Boolean(file.mimeType && file.mimeType.startsWith('image/'));
-  const isPdf = Boolean(file.mimeType && file.mimeType.includes('pdf'));
-  const isVideo = Boolean(file.mimeType && file.mimeType.startsWith('video/'));
-  const isAudio = Boolean(file.mimeType && file.mimeType.startsWith('audio/'));
-
-  return (
-    <div
-      onClick={onClose}
-      style={{ zIndex: 99999 }}
-      className="fixed inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-surface-800 border border-surface-500 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden"
-        style={{ maxHeight: '90vh' }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-surface-500 flex-shrink-0">
-          <p className="text-sm font-medium text-slate-200 truncate flex-1 mr-4">
-            {file.name}
-          </p>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-slate-500">
-              {formatFileSize(file.sizeBytes)}
-            </span>
-            
-              href={signedUrl}
-              download={file.name}
-              onClick={(e) => e.stopPropagation()}
-              className="btn btn-secondary text-xs"
-            >
-              <Download size={13} />
-              Download
-            </a>
-            <button className="btn btn-ghost p-1.5" onClick={onClose}>
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-
-        {/* Body */}
-        <div
-          className="flex-1 overflow-auto flex items-center justify-center p-4"
-          style={{ minHeight: 0 }}
-        >
-          {isImage && (
-            <img
-              src={signedUrl}
-              alt={file.name}
-              className="max-w-full object-contain rounded-lg"
-              style={{ maxHeight: '75vh' }}
-            />
-          )}
-
-          {isPdf && (
-            <div className="text-center p-12">
-              <p className="text-6xl mb-4">📄</p>
-              <p className="text-slate-300 font-medium mb-2">{file.name}</p>
-              <p className="text-slate-500 text-sm mb-6">
-                Click below to open the PDF in a new tab.
-              </p>
-              
-                href={signedUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary gap-2"
-              >
-                <Eye size={14} />
-                Open PDF
-              </a>
-            </div>
-          )}
-
-          {isVideo && (
-            <video
-              controls
-              src={signedUrl}
-              className="max-w-full rounded-lg"
-              style={{ maxHeight: '75vh' }}
-            >
-              Your browser does not support video.
-            </video>
-          )}
-
-          {isAudio && (
-            <div className="text-center p-8">
-              <p className="text-5xl mb-4">🎵</p>
-              <p className="text-slate-300 font-medium mb-6">{file.name}</p>
-              <audio controls src={signedUrl} className="w-full max-w-md">
-                Your browser does not support audio.
-              </audio>
-            </div>
-          )}
-
-          {!isImage && !isPdf && !isVideo && !isAudio && (
-            <div className="text-center p-12">
-              <p className="text-6xl mb-4">📄</p>
-              <p className="text-slate-300 font-medium mb-2">{file.name}</p>
-              <p className="text-slate-500 text-sm mb-6">
-                Preview not available for this file type.
-              </p>
-              
-                href={signedUrl}
-                download={file.name}
-                className="btn btn-primary gap-2"
-              >
-                <Download size={14} />
-                Download file
-              </a>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Drive View ────────────────────────────────────────────────────────────────
 export function DriveView() {
   const {
     currentFolderId,
@@ -252,7 +127,8 @@ export function DriveView() {
   const sortedFolders = sortList(folders);
   const sortedFiles = sortList(files);
   const isLoading = currentFolderId ? folderLoading : rootLoading;
-  const isEmpty = !isLoading && sortedFolders.length === 0 && sortedFiles.length === 0;
+  const isEmpty =
+    !isLoading && sortedFolders.length === 0 && sortedFiles.length === 0;
   const isTrash = section === 'trash';
 
   async function openPreview(id: string) {
@@ -279,7 +155,12 @@ export function DriveView() {
   }
 
   const handleAction = useCallback(
-    async (action: string, id: string, type: 'file' | 'folder', name?: string) => {
+    async (
+      action: string,
+      id: string,
+      type: 'file' | 'folder',
+      name?: string
+    ) => {
       if (action === 'open' || action === 'preview') {
         if (type === 'file') await openPreview(id);
         return;
@@ -313,7 +194,11 @@ export function DriveView() {
         return;
       }
       if (action === 'star') {
-        await toggleStar.mutateAsync({ resourceType: type, resourceId: id, starred: false });
+        await toggleStar.mutateAsync({
+          resourceType: type,
+          resourceId: id,
+          starred: false,
+        });
         return;
       }
       if (action === 'delete') {
@@ -344,7 +229,7 @@ export function DriveView() {
 
       {copied && (
         <div
-          className="fixed top-4 right-4 bg-green-900/90 border border-green-600 rounded-xl px-4 py-2.5 flex items-center gap-2 shadow-2xl animate-fade-in"
+          className="fixed top-4 right-4 bg-green-900/90 border border-green-600 rounded-xl px-4 py-2.5 flex items-center gap-2 shadow-2xl"
           style={{ zIndex: 99999 }}
         >
           <Check size={14} className="text-green-400" />
@@ -359,21 +244,28 @@ export function DriveView() {
         >
           <div className="text-center">
             <Upload size={40} className="text-blue-400 mx-auto mb-3" />
-            <p className="text-blue-300 font-semibold text-lg">Drop files to upload</p>
+            <p className="text-blue-300 font-semibold text-lg">
+              Drop files to upload
+            </p>
           </div>
         </div>
       )}
 
       <div className="p-5">
         {isLoading && (
-          <div className={cn(
-            'grid gap-3',
-            viewMode === 'grid'
-              ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
-              : 'grid-cols-1'
-          )}>
+          <div
+            className={cn(
+              'grid gap-3',
+              viewMode === 'grid'
+                ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                : 'grid-cols-1'
+            )}
+          >
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="bg-surface-700 rounded-xl h-24 animate-pulse" />
+              <div
+                key={i}
+                className="bg-surface-700 rounded-xl h-24 animate-pulse"
+              />
             ))}
           </div>
         )}
@@ -418,7 +310,9 @@ export function DriveView() {
                       isSelected={selectedId === folder.id}
                       onSelect={() => setSelected(folder.id, 'folder')}
                       onOpen={() => setCurrentFolder(folder.id)}
-                      onAction={(a) => handleAction(a, folder.id, 'folder', folder.name)}
+                      onAction={(a) =>
+                        handleAction(a, folder.id, 'folder', folder.name)
+                      }
                       isTrash={isTrash}
                     />
                   ))}
@@ -438,7 +332,9 @@ export function DriveView() {
                       file={file}
                       isSelected={selectedId === file.id}
                       onSelect={() => setSelected(file.id, 'file')}
-                      onAction={(a) => handleAction(a, file.id, 'file', file.name)}
+                      onAction={(a) =>
+                        handleAction(a, file.id, 'file', file.name)
+                      }
                       isTrash={isTrash}
                     />
                   ))}
@@ -463,8 +359,14 @@ export function DriveView() {
                 item={item}
                 isSelected={selectedId === item.id}
                 onSelect={() => setSelected(item.id, item._type)}
-                onOpen={item._type === 'folder' ? () => setCurrentFolder(item.id) : undefined}
-                onAction={(a) => handleAction(a, item.id, item._type, item.name)}
+                onOpen={
+                  item._type === 'folder'
+                    ? () => setCurrentFolder(item.id)
+                    : undefined
+                }
+                onAction={(a) =>
+                  handleAction(a, item.id, item._type, item.name)
+                }
                 isTrash={isTrash}
               />
             ))}
