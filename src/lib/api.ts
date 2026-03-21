@@ -1,17 +1,29 @@
 import axios from 'axios';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080',
-  withCredentials: true, // Send httpOnly cookies
+  baseURL: API_URL,
+  withCredentials: false,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Response interceptor: auto-refresh on 401
+// Add token to every request
+api.interceptors.request.use((config) => {
+  if (typeof window !== 'undefined') {
+    const token = localStorage.getItem('access_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+});
+
+// Auto refresh on 401
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
-
     if (
       error.response?.status === 401 &&
       error.response?.data?.error?.code === 'TOKEN_EXPIRED' &&
@@ -19,30 +31,39 @@ api.interceptors.response.use(
     ) {
       original._retry = true;
       try {
-        await api.post('/api/auth/refresh');
+        const refreshToken = localStorage.getItem('refresh_token');
+        const { data } = await axios.post(
+          `${API_URL}/api/auth/refresh`,
+          {},
+          { headers: { Authorization: `Bearer ${refreshToken}` } }
+        );
+        localStorage.setItem('access_token', data.accessToken);
+        original.headers.Authorization = `Bearer ${data.accessToken}`;
         return api(original);
       } catch {
-        // Refresh failed: redirect to login
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
         if (typeof window !== 'undefined') {
           window.location.href = '/login';
         }
       }
     }
-
     return Promise.reject(error);
   }
 );
 
 export default api;
 
-// ── Typed API helpers ─────────────────────────────────────────────────────────
-
 export const authApi = {
   register: (data: { email: string; password: string; name: string }) =>
     api.post('/api/auth/register', data),
   login: (data: { email: string; password: string }) =>
     api.post('/api/auth/login', data),
-  logout: () => api.post('/api/auth/logout'),
+  logout: () => {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    return api.post('/api/auth/logout');
+  },
   me: () => api.get('/api/auth/me'),
 };
 
