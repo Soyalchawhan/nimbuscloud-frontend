@@ -20,6 +20,14 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   fetchMe: async () => {
     try {
+      // Check if token exists in localStorage
+      if (typeof window !== 'undefined') {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+          set({ user: null, isAuthenticated: false, isLoading: false });
+          return;
+        }
+      }
       const { data } = await authApi.me();
       set({ user: data.user, isAuthenticated: true, isLoading: false });
     } catch {
@@ -31,6 +39,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await authApi.logout();
     } finally {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+      }
       set({ user: null, isAuthenticated: false });
     }
   },
